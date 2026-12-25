@@ -64,13 +64,10 @@ jobs:
           $p = Start-Process build/windows/PCOptimizer.exe -ArgumentList '--snapshot', "$PWD/build/schermate" -PassThru
           if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'blocco' }
           if ($p.ExitCode -ne 0) { throw "errore $($p.ExitCode)" }
-          Add-Type -AssemblyName System.Drawing
-          Get-ChildItem build/schermate/*.png | ForEach-Object {
-            $img = [System.Drawing.Image]::FromFile($_.FullName)
-            $small = New-Object System.Drawing.Bitmap $img, 800, ([int](800 * $img.Height / $img.Width))
-            $small.Save("$PWD/build/t.jpg", [System.Drawing.Imaging.ImageFormat]::Jpeg)
-            "IMG win$($_.BaseName) " + [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/build/t.jpg"))
-          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: schermate-windows
+          path: build/schermate
       - uses: actions/upload-artifact@v4
         with:
           name: PCOptimizer
