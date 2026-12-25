@@ -15,13 +15,36 @@ jobs:
         run: otool -arch x86_64 -l "build/Mac Optimizer.app/Contents/MacOS/MacOptimizer" | grep -A4 -E 'LC_BUILD_VERSION|LC_VERSION_MIN'
       - name: Schermate di prova
         run: '"build/Mac Optimizer.app/Contents/MacOS/MacOptimizer" --snapshot build/schermate'
-      - name: Crea lo zip
-        run: ditto -c -k --keepParent "build/Mac Optimizer.app" build/MacOptimizer.zip
+      - name: Crea il DMG
+        run: |
+          mkdir build/dmg
+          ditto "build/Mac Optimizer.app" "build/dmg/Mac Optimizer.app"
+          ln -s /Applications build/dmg/Applications
+          hdiutil create -volname "Mac Optimizer" -srcfolder build/dmg -fs HFS+ -format UDZO build/MacOptimizer.dmg
+          hdiutil verify build/MacOptimizer.dmg
       - uses: actions/upload-artifact@v4
         with:
           name: MacOptimizer
-          path: build/MacOptimizer.zip
+          path: build/MacOptimizer.dmg
       - uses: actions/upload-artifact@v4
         with:
           name: schermate
           path: build/schermate
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: MacOptimizer
+      - name: Pubblica il DMG
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view v1.0 >/dev/null 2>&1 || gh release create v1.0 --target "$GITHUB_SHA" \
+            --title "Mac Optimizer 1.0" --notes "Per macOS 10.15 o successivo. La prima volta: tasto destro sull'app, Apri, Apri."
+          gh release upload v1.0 MacOptimizer.dmg --clobber

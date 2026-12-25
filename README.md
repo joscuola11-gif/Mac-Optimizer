@@ -3,10 +3,9 @@
 App per macOS 10.15 Catalina (e successivi) per far girare meglio Roblox su Mac con poca potenza.
 
 ## Scaricarla
-1. Su GitHub apri **Actions → Compila app** e scegli l'ultima esecuzione riuscita.
-2. In **Artifacts** scarica `MacOptimizer` ed estrai due volte (lo zip di GitHub contiene quello dell'app).
-3. Sposta **Mac Optimizer** in Applicazioni.
-4. La prima volta: **tasto destro → Apri → Apri**. L'app non è notarizzata da Apple, quindi il doppio clic viene bloccato.
+1. Scarica [MacOptimizer.dmg](https://github.com/joscuola11-gif/Mac-Optimizer/releases/download/v1.0/MacOptimizer.dmg).
+2. Apri il DMG e trascina **Mac Optimizer** in Applicazioni.
+3. La prima volta: **tasto destro → Apri → Apri**. L'app non è notarizzata da Apple, quindi il doppio clic viene bloccato.
 
 ## Compilarla sul Mac
 Con i Command Line Tools di Xcode 12: `./build.sh`
