@@ -83,6 +83,7 @@ final class MonitorModel: ObservableObject {
         let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in self?.sample() }
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
+        DispatchQueue.main.async { self.watchRoblox() }
     }
 
     private func sample() {
@@ -108,27 +109,61 @@ final class MonitorModel: ObservableObject {
         }
     }
 
-    /// Finestrella sempre in primo piano da tenere sopra il gioco.
-    func togglePanel() {
-        if let open = panel, open.isVisible {
-            open.close()
-            return
+    @Published var autoShow = UserDefaults.standard.object(forKey: "overlay.auto") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(autoShow, forKey: "overlay.auto")
+            if autoShow && robloxRunning { showPanel() }
         }
-        let window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 250, height: 54),
-                             styleMask: [.titled, .closable, .nonactivatingPanel, .utilityWindow],
-                             backing: .buffered, defer: false)
-        window.title = "Monitor"
-        window.level = .floating
-        window.hidesOnDeactivate = false
-        window.isReleasedWhenClosed = false
-        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        window.appearance = NSAppearance(named: .darkAqua)
-        window.contentView = NSHostingView(rootView: MiniMonitor(monitor: self))
+    }
+
+    private static func isRoblox(_ app: NSRunningApplication?) -> Bool {
+        let id = app?.bundleIdentifier?.lowercased() ?? ""
+        return id.contains("roblox") && !id.contains("studio")
+    }
+
+    private var robloxRunning: Bool {
+        NSWorkspace.shared.runningApplications.contains { MonitorModel.isRoblox($0) }
+    }
+
+    /// Mostra la barretta quando Roblox si apre e la toglie quando si chiude.
+    private func watchRoblox() {
+        let center = NSWorkspace.shared.notificationCenter
+        center.addObserver(forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main) { [weak self] note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            guard let monitor = self, monitor.autoShow, MonitorModel.isRoblox(app) else { return }
+            monitor.showPanel()
+        }
+        center.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            if MonitorModel.isRoblox(app) { self?.panel?.orderOut(nil) }
+        }
+        if autoShow && robloxRunning { showPanel() }
+    }
+
+    func togglePanel() {
+        if let open = panel, open.isVisible { open.orderOut(nil) } else { showPanel() }
+    }
+
+    /// Barretta in alto al centro, sopra le altre finestre. I clic le passano attraverso.
+    func showPanel() {
+        let window = panel ?? NSPanel(contentRect: NSRect(x: 0, y: 0, width: 270, height: 28),
+                                      styleMask: [.borderless, .nonactivatingPanel],
+                                      backing: .buffered, defer: false)
+        if panel == nil {
+            window.level = .statusBar
+            window.isOpaque = false
+            window.backgroundColor = .clear
+            window.ignoresMouseEvents = true
+            window.hidesOnDeactivate = false
+            window.isReleasedWhenClosed = false
+            window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            window.contentView = NSHostingView(rootView: MiniMonitor(monitor: self))
+            panel = window
+        }
         if let screen = NSScreen.main?.visibleFrame {
-            window.setFrameTopLeftPoint(NSPoint(x: screen.maxX - 270, y: screen.maxY - 10))
+            window.setFrameOrigin(NSPoint(x: screen.midX - 135, y: screen.maxY - 30))
         }
         window.orderFrontRegardless()
-        panel = window
     }
 }
 
@@ -141,21 +176,20 @@ struct MiniMonitor: View {
     @ObservedObject var monitor: MonitorModel
 
     var body: some View {
-        HStack(spacing: 18) {
-            item("CPU", "\(Int(monitor.latest.cpu * 100))%")
+        HStack(spacing: 14) {
             item("RAM", "\(Int(monitor.latest.ram * 100))%")
+            item("CPU", "\(Int(monitor.latest.cpu * 100))%")
             item("TEMP", temperatureText(monitor.latest.temperature))
         }
-        .padding(10)
-        .frame(width: 250, height: 54)
-        .background(Color.appBackground)
+        .frame(width: 270, height: 28)
+        .background(Capsule().fill(Color.black.opacity(0.7)))
     }
 
     private func item(_ title: String, _ value: String) -> some View {
-        VStack(spacing: 2) {
+        HStack(spacing: 4) {
             Text(title).font(.system(size: 9, weight: .bold)).foregroundColor(.textDim)
-            Text(value).font(.system(size: 16, weight: .bold)).foregroundColor(.textMain)
-        }.frame(width: 62)
+            Text(value).font(.system(size: 12, weight: .bold)).foregroundColor(.white)
+        }
     }
 }
 
@@ -200,9 +234,11 @@ struct MonitorPage: View {
                     Circle().fill(verdict.1).frame(width: 9, height: 9)
                     Text(verdict.0).font(.system(size: 13)).foregroundColor(.textMain)
                 }
-                Button("Mostra / nascondi mini monitor") { self.monitor.togglePanel() }
-                    .buttonStyle(PrimaryButtonStyle())
-                Note("Il mini monitor resta sopra le altre finestre mentre giochi. Grafici: ultimi 2 minuti.")
+                Row("Barretta quando apri Roblox", "In alto al centro. Lascia Mac Optimizer aperto o ridotto a icona.") {
+                    Switch(on: monitor.autoShow) { self.monitor.autoShow.toggle() }
+                }
+                Button("Mostra / nascondi ora") { self.monitor.togglePanel() }.buttonStyle(PrimaryButtonStyle())
+                Note("Per gli FPS attiva le statistiche sulle prestazioni nelle impostazioni di Roblox.")
             }
             Card("CPU — \(Int(monitor.latest.cpu * 100))%") {
                 Chart(values: monitor.samples.map { $0.cpu }, color: .accent)
