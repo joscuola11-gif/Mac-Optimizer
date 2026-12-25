@@ -15,12 +15,6 @@ jobs:
         run: otool -arch x86_64 -l "build/Mac Optimizer.app/Contents/MacOS/MacOptimizer" | grep -A4 -E 'LC_BUILD_VERSION|LC_VERSION_MIN'
       - name: Schermate di prova
         run: '"build/Mac Optimizer.app/Contents/MacOS/MacOptimizer" --snapshot build/schermate'
-      - name: Miniature nel log (temporaneo)
-        run: |
-          for f in build/schermate/*.png; do
-            sips -Z 800 -s format jpeg -s formatOptions 55 "$f" --out /tmp/t.jpg >/dev/null
-            echo "IMG $(basename "$f" .png) $(base64 -i /tmp/t.jpg | tr -d '\n')"
-          done
       - name: Crea lo zip
         run: ditto -c -k --keepParent "build/Mac Optimizer.app" build/MacOptimizer.zip
       - uses: actions/upload-artifact@v4

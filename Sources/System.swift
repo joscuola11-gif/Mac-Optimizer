@@ -116,6 +116,12 @@ enum Metrics {
         }
     }
 
+    /// Chiuderli disconnette l'utente o blocca l'interfaccia: non vengono mai elencati.
+    static let protected: Set<String> = [
+        "loginwindow", "Dock", "Finder", "SystemUIServer", "launchd", "cfprefsd", "distnoted",
+        "lsd", "pboard", "talagent", "universalaccessd", "hidd", "coreaudiod", "WindowServer"
+    ]
+
     /// Processi dell'utente corrente, ordinati per RAM occupata.
     static func processes() -> [ProcessRow] {
         let output = Shell.run("/bin/ps", ["-axo", "pid=,uid=,%cpu=,rss=,comm="]).out
@@ -130,6 +136,7 @@ enum Metrics {
             let cpu = Double(parts[2].replacingOccurrences(of: ",", with: ".")) ?? 0
             let rss = (Double(parts[3]) ?? 0) * 1024
             let name = (String(parts[4]) as NSString).lastPathComponent
+            if protected.contains(name) { continue }
             rows.append(ProcessRow(id: pid, name: name, cpu: cpu, memory: rss))
         }
         return Array(rows.sorted { $0.memory > $1.memory }.prefix(25))
