@@ -3,9 +3,20 @@
 App per macOS 10.15 Catalina (e successivi) per far girare meglio Roblox su Mac con poca potenza.
 
 ## Scaricarla
-1. Scarica [MacOptimizer.dmg](https://github.com/joscuola11-gif/Mac-Optimizer/releases/download/v1.3/MacOptimizer.dmg).
+1. Scarica [MacOptimizer.dmg](https://github.com/joscuola11-gif/Mac-Optimizer/releases/download/v1.4/MacOptimizer.dmg).
 2. Apri il DMG e trascina **Mac Optimizer** in Applicazioni.
 3. La prima volta: **tasto destro → Apri → Apri**. L'app non è notarizzata da Apple, quindi il doppio clic viene bloccato.
+
+## Windows
+Scarica [PCOptimizer.exe](https://github.com/joscuola11-gif/Mac-Optimizer/releases/download/v1.4/PCOptimizer.exe) (Windows 10 e 11, nessuna installazione). L'app non è firmata: se compare SmartScreen scegli **Ulteriori informazioni → Esegui comunque**.
+
+Ha dashboard, monitor con barretta in gioco, Modalità gioco, processi, fluidità, pulizia, avvio automatico e il controllo del Mac. Non include l'emulatore Android.
+
+## Controllare il Mac dal PC
+1. Sul Mac: **Controllo remoto** → accendi, e dai i permessi Registrazione schermo e Accessibilità (poi riapri l'app).
+2. Sul PC: **Controllo remoto** → scrivi indirizzo e codice → **Collegati**.
+
+Il controllo è spento a ogni avvio, il codice cambia ogni volta, la connessione è cifrata (AES-256 con HMAC), funziona solo in rete locale o VPN, e sul Mac resta un avviso rosso con il pulsante **Interrompi**. Dopo 5 codici sbagliati si spegne.
 
 ## Compilarla sul Mac
 Con i Command Line Tools di Xcode 12: `./build.sh`

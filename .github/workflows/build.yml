@@ -39,8 +39,44 @@ jobs:
       - run: ./build.sh
       - name: Installa e avvia Android 10
         run: '"build/Mac Optimizer.app/Contents/MacOS/MacOptimizer" --android-test'
+  interop:
+    # Il client dell'app Windows contro il server vero dell'app Mac.
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./build.sh
+      - run: dotnet build tests/remote -c Release -o build/interop
+      - name: Controllo remoto da capo a fondo
+        run: |
+          "build/Mac Optimizer.app/Contents/MacOS/MacOptimizer" --remote-test &
+          sleep 8
+          dotnet build/interop/remote.dll
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: dotnet build windows -c Release -o build/windows
+      - name: Schermate di prova
+        shell: pwsh
+        run: |
+          $p = Start-Process build/windows/PCOptimizer.exe -ArgumentList '--snapshot', "$PWD/build/schermate" -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'blocco' }
+          if ($p.ExitCode -ne 0) { throw "errore $($p.ExitCode)" }
+          Add-Type -AssemblyName System.Drawing
+          Get-ChildItem build/schermate/*.png | ForEach-Object {
+            $img = [System.Drawing.Image]::FromFile($_.FullName)
+            $small = New-Object System.Drawing.Bitmap $img, 800, ([int](800 * $img.Height / $img.Width))
+            $small.Save("$PWD/build/t.jpg", [System.Drawing.Imaging.ImageFormat]::Jpeg)
+            "IMG win$($_.BaseName) " + [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/build/t.jpg"))
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PCOptimizer
+          path: build/windows/PCOptimizer.exe
   release:
-    needs: build
+    needs: [build, windows, interop]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -48,11 +84,14 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: MacOptimizer
-      - name: Pubblica il DMG
+      - uses: actions/download-artifact@v4
+        with:
+          name: PCOptimizer
+      - name: Pubblica DMG ed EXE
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release view v1.3 >/dev/null 2>&1 || gh release create v1.3 --target "$GITHUB_SHA" \
-            --title "Mac Optimizer 1.3" --notes "Per macOS 10.15 o successivo. La prima volta: tasto destro sull'app, Apri, Apri."
-          gh release upload v1.3 MacOptimizer.dmg --clobber
+          gh release view v1.4 >/dev/null 2>&1 || gh release create v1.4 --target "$GITHUB_SHA" \
+            --title "Mac Optimizer 1.4" --notes "Mac: macOS 10.15 o successivo (tasto destro, Apri, Apri). Windows 10 e 11: PCOptimizer.exe."
+          gh release upload v1.4 MacOptimizer.dmg PCOptimizer.exe --clobber

@@ -6,6 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
     let android = AndroidModel()
     let monitor = MonitorModel()
+    let remote = RemoteHost()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 960, height: 660),
@@ -15,7 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.appearance = NSAppearance(named: .darkAqua)
-        window.contentView = NSHostingView(rootView: RootView(model: model, android: android, monitor: monitor))
+        window.contentView = NSHostingView(rootView: RootView(model: model, android: android, monitor: monitor, remote: remote))
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -42,7 +43,7 @@ func renderSnapshots(to folder: String) {
         let frame = NSRect(x: 0, y: 0, width: 960, height: 660)
         let window = NSWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: false)
         window.appearance = NSAppearance(named: .darkAqua)
-        let view = NSHostingView(rootView: RootView(model: model, android: AndroidModel(), monitor: MonitorModel(), page: page))
+        let view = NSHostingView(rootView: RootView(model: model, android: AndroidModel(), monitor: MonitorModel(), remote: RemoteHost(), page: page))
         window.contentView = view
         window.orderFrontRegardless()
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 2.5))
@@ -64,6 +65,10 @@ if arguments.count > 2, arguments[1] == "--snapshot" {
 }
 if arguments.count > 1, arguments[1] == "--android-test" {
     exit(runAndroidTest())
+}
+if arguments.count > 1, arguments[1] == "--remote-test" {
+    runRemoteTest()
+    exit(0)
 }
 let delegate = AppDelegate()
 application.delegate = delegate
