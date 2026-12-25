@@ -4,6 +4,65 @@ import SwiftUI
 /// Un solo dispositivo Android 10, con l'emulatore ufficiale di Google.
 /// I file si scaricano da dl.google.com sul Mac dell'utente, non sono inclusi nell'app.
 enum AndroidSDK {
+    struct Profile {
+        let title: String
+        let detail: String
+        let width: Int
+        let height: Int
+        let density: Int
+    }
+
+    /// Meno pixel è il guadagno più grande: 480p disegna meno della metà dei pixel di 720p.
+    static let profiles = [
+        Profile(title: "Turbo (480p)", detail: "Massima fluidità, immagine meno nitida.", width: 854, height: 480, density: 160),
+        Profile(title: "Bilanciato (576p)", detail: "Buon compromesso.", width: 1024, height: 576, density: 192),
+        Profile(title: "Nitido (720p)", detail: "Solo per Mac potenti.", width: 1280, height: 720, density: 240)
+    ]
+
+    static let port = "5580"
+    static let serial = "emulator-5580"
+    static var adb: String { sdk + "/platform-tools/adb" }
+
+    static var cores: Int {
+        let logical = ProcessInfo.processInfo.activeProcessorCount
+        return logical <= 4 ? 2 : min(6, logical - 2)
+    }
+
+    static var ram: Int {
+        let gigabytes = Double(ProcessInfo.processInfo.physicalMemory) / 1_073_741_824
+        if gigabytes >= 15 { return 4096 }
+        if gigabytes >= 12 { return 3072 }
+        return gigabytes >= 7.5 ? 2560 : 1536
+    }
+
+    @discardableResult
+    static func shell(_ args: [String]) -> (ok: Bool, out: String) {
+        Shell.run(adb, ["-s", serial, "shell"] + args)
+    }
+
+    static var booted: Bool {
+        shell(["getprop", "sys.boot_completed"]).out.trimmingCharacters(in: .whitespacesAndNewlines) == "1"
+    }
+
+    /// App di Google non necessarie per giocare. Si disattivano soltanto: Play Store e servizi restano.
+    static let bloat = [
+        "com.google.android.youtube", "com.google.android.apps.maps", "com.google.android.apps.photos",
+        "com.google.android.gm", "com.google.android.music", "com.google.android.videos",
+        "com.google.android.apps.docs", "com.google.android.apps.messaging", "com.google.android.calendar",
+        "com.google.android.apps.wellbeing"
+    ]
+
+    /// Animazioni spente, app superflue disattivate, Roblox precompilato.
+    static func tune() {
+        for scale in ["window_animation_scale", "transition_animation_scale", "animator_duration_scale"] {
+            shell(["settings", "put", "global", scale, "0"])
+        }
+        for package in bloat { shell(["pm", "disable-user", "--user", "0", package]) }
+        if shell(["pm", "path", "com.roblox.client"]).ok {
+            shell(["cmd", "package", "compile", "-m", "speed", "-f", "com.roblox.client"])
+        }
+    }
+
     struct Package {
         let name: String
         let url: String
@@ -57,19 +116,23 @@ enum AndroidSDK {
         return env
     }
 
+    static var profile: Profile {
+        let stored = UserDefaults.standard.object(forKey: "android.profile") as? Int ?? 0
+        return profiles[max(0, min(profiles.count - 1, stored))]
+    }
+
     static func writeDevice() throws {
-        let gigabytes = Double(ProcessInfo.processInfo.physicalMemory) / 1_073_741_824
-        let ram = gigabytes >= 12 ? 3072 : (gigabytes >= 8 ? 2048 : 1536)
-        let cores = max(2, min(4, ProcessInfo.processInfo.activeProcessorCount / 2))
+        let screen = profile
         let folder = avdHome + "/\(avdName).avd"
         try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(atPath: sdk + "/platforms", withIntermediateDirectories: true)
         let config = [
             "AvdId=\(avdName)", "PlayStore.enabled=true", "abi.type=x86_64", "avd.ini.encoding=UTF-8",
-            "hw.cpu.arch=x86_64", "hw.cpu.ncore=\(cores)", "hw.ramSize=\(ram)", "vm.heapSize=256",
+            "hw.cpu.arch=x86_64", "hw.cpu.ncore=\(cores)", "hw.ramSize=\(ram)", "vm.heapSize=384",
+            "hw.gps=no", "hw.accelerometer=no", "hw.sensors.proximity=no", "hw.sdCard=no", "fastboot.forceColdBoot=no",
             "disk.dataPartition.size=6G", "tag.id=google_apis_playstore", "tag.display=Google Play",
             "image.sysdir.1=system-images/android-29/google_apis_playstore/x86_64/",
-            "hw.lcd.width=1280", "hw.lcd.height=720", "hw.lcd.density=240", "hw.initialOrientation=landscape",
+            "hw.lcd.width=\(screen.width)", "hw.lcd.height=\(screen.height)", "hw.lcd.density=\(screen.density)", "hw.initialOrientation=landscape",
             "hw.gpu.enabled=yes", "hw.gpu.mode=host", "hw.keyboard=yes", "hw.audioInput=no",
             "hw.camera.back=none", "hw.camera.front=none", "showDeviceFrame=no"
         ].joined(separator: "\n") + "\n"
@@ -83,7 +146,8 @@ enum AndroidSDK {
         let log = FileHandle(forWritingAtPath: logFile)
         let p = Process()
         p.executableURL = URL(fileURLWithPath: sdk + "/emulator/emulator")
-        p.arguments = ["-avd", avdName, "-no-boot-anim"] + extra
+        p.arguments = ["-avd", avdName, "-port", port, "-no-boot-anim",
+                       "-cores", String(cores), "-memory", String(ram), "-accel", "on"] + extra
         p.environment = environment
         if let handle = log {
             p.standardOutput = handle
@@ -101,6 +165,10 @@ final class AndroidModel: ObservableObject {
     @Published var status = ""
     @Published var progress: Double = 0
     @Published var softwareGraphics = false
+    @Published var noAudio = false
+    @Published var profile = UserDefaults.standard.object(forKey: "android.profile") as? Int ?? 0 {
+        didSet { UserDefaults.standard.set(profile, forKey: "android.profile") }
+    }
 
     private var download: Process?
     private var emulator: Process?
@@ -205,10 +273,11 @@ final class AndroidModel: ObservableObject {
         do {
             try AndroidSDK.writeDevice()
             let gpu = softwareGraphics ? "swiftshader_indirect" : "host"
-            let process = try AndroidSDK.emulator(["-gpu", gpu])
+            let process = try AndroidSDK.emulator(["-gpu", gpu] + (noAudio ? ["-no-audio"] : []))
             emulator = process
             running = true
             status = "Android si sta avviando. La prima volta può richiedere diversi minuti."
+            tuneAfterBoot(process)
             DispatchQueue.global().async {
                 process.waitUntilExit()
                 DispatchQueue.main.async {
@@ -218,6 +287,24 @@ final class AndroidModel: ObservableObject {
                 }
             }
         } catch { status = error.localizedDescription }
+    }
+
+    private func tuneAfterBoot(_ process: Process) {
+        DispatchQueue.global(qos: .utility).async {
+            while process.isRunning && !AndroidSDK.booted { Thread.sleep(forTimeInterval: 5) }
+            guard process.isRunning else { return }
+            self.show("Ottimizzo Android…")
+            AndroidSDK.tune()
+            self.show("Android è pronto e ottimizzato.")
+        }
+    }
+
+    func optimizeNow() {
+        status = "Ottimizzo Android…"
+        DispatchQueue.global(qos: .utility).async {
+            AndroidSDK.tune()
+            self.show("Ottimizzazione completata.")
+        }
     }
 
     func stop() { emulator?.terminate() }
@@ -250,7 +337,7 @@ struct AndroidPage: View {
                 }
             }
             Card("Dispositivo Android 10") {
-                Note("Uno solo, 1280×720, con Play Store. Download di circa 1,6 GB; servono 12 GB liberi.")
+                Note("Uno solo, orizzontale, con Play Store. Download di circa 1,6 GB; servono 12 GB liberi.")
                 if !android.status.isEmpty { Note(android.status) }
                 if android.working {
                     ZStack(alignment: .leading) {
@@ -261,12 +348,23 @@ struct AndroidPage: View {
                 } else if !android.installed {
                     Button("Installa Android 10") { self.confirmInstall = true }.buttonStyle(PrimaryButtonStyle())
                 } else {
+                    ForEach(0..<AndroidSDK.profiles.count, id: \.self) { index in
+                        Row(AndroidSDK.profiles[index].title, AndroidSDK.profiles[index].detail) {
+                            Switch(on: self.android.profile == index) { self.android.profile = index }
+                        }
+                    }
+                    Note("Su questo Mac: \(AndroidSDK.cores) core e \(AndroidSDK.ram) MB per Android. Il profilo vale dal prossimo avvio.")
+                    Row("Senza audio", "Libera un po' di processore.") {
+                        Switch(on: android.noAudio) { self.android.noAudio.toggle() }
+                    }
                     Row("Grafica compatibile", "Più lenta. Solo se la finestra resta nera o si chiude.") {
                         Switch(on: android.softwareGraphics) { self.android.softwareGraphics.toggle() }
                     }
                     HStack {
                         if android.running {
                             Button("Spegni") { self.android.stop() }.buttonStyle(PrimaryButtonStyle())
+                            Button("Riottimizza") { self.android.optimizeNow() }
+                                .buttonStyle(PrimaryButtonStyle(filled: false))
                         } else {
                             Button("Avvia") { self.android.start() }.buttonStyle(PrimaryButtonStyle())
                             Button("Rimuovi") { self.confirmRemove = true }
@@ -308,25 +406,26 @@ func runAndroidTest() -> Int32 {
         print("installazione fallita:", problem)
         return 1
     }
-    let adb = AndroidSDK.sdk + "/platform-tools/adb"
     guard let process = try? AndroidSDK.emulator(
         ["-no-window", "-no-audio", "-no-snapshot", "-gpu", "swiftshader_indirect"]) else { return 1 }
     var booted = false
     let deadline = Date(timeIntervalSinceNow: 900)
     while !booted && process.isRunning && Date() < deadline {
         Thread.sleep(forTimeInterval: 10)
-        booted = Shell.run(adb, ["shell", "getprop", "sys.boot_completed"]).out
-            .trimmingCharacters(in: .whitespacesAndNewlines) == "1"
+        booted = AndroidSDK.booted
     }
     if booted {
-        print("Android avviato, versione", Shell.run(adb, ["shell", "getprop", "ro.build.version.release"]).out)
-        print(Shell.run(adb, ["shell", "pm", "list", "packages", "com.android.vending"]).out)
-        print("ABI:", Shell.run(adb, ["shell", "getprop", "ro.product.cpu.abilist"]).out)
+        print("Android avviato, versione", AndroidSDK.shell(["getprop", "ro.build.version.release"]).out)
+        AndroidSDK.tune()
+        print("core:", AndroidSDK.shell(["nproc"]).out)
+        print("schermo:", AndroidSDK.shell(["wm", "size"]).out)
+        print("animazioni:", AndroidSDK.shell(["settings", "get", "global", "window_animation_scale"]).out)
+        print("disattivate:", AndroidSDK.shell(["pm", "list", "packages", "-d"]).out)
     } else {
         print("Android non si è avviato")
     }
     print((try? String(contentsOfFile: AndroidSDK.logFile, encoding: .utf8)) ?? "")
-    Shell.run(adb, ["emu", "kill"])
+    Shell.run(AndroidSDK.adb, ["-s", AndroidSDK.serial, "emu", "kill"])
     process.terminate()
     return booted ? 0 : 1
 }

@@ -3,7 +3,7 @@
 App per macOS 10.15 Catalina (e successivi) per far girare meglio Roblox su Mac con poca potenza.
 
 ## Scaricarla
-1. Scarica [MacOptimizer.dmg](https://github.com/joscuola11-gif/Mac-Optimizer/releases/download/v1.1/MacOptimizer.dmg).
+1. Scarica [MacOptimizer.dmg](https://github.com/joscuola11-gif/Mac-Optimizer/releases/download/v1.2/MacOptimizer.dmg).
 2. Apri il DMG e trascina **Mac Optimizer** in Applicazioni.
 3. La prima volta: **tasto destro → Apri → Apri**. L'app non è notarizzata da Apple, quindi il doppio clic viene bloccato.
 
@@ -12,6 +12,7 @@ Con i Command Line Tools di Xcode 12: `./build.sh`
 
 ## Cosa fa
 - **Dashboard**: RAM, pressione memoria, swap, CPU, disco (SSD o HDD), temperatura.
+- **Monitor**: grafici di CPU, RAM e temperatura, con mini finestra da tenere sopra il gioco.
 - **Gioco e Roblox**: chiude le app scelte, avvia Roblox, tiene acceso lo schermo, test del ping, consigli grafici.
 - **Android 10**: scarica l'emulatore ufficiale di Google e crea un solo dispositivo con Play Store. Pesante: consigliati almeno 8 GB di RAM.
 - **Processi**: mostra chi usa più RAM e permette di chiuderlo.

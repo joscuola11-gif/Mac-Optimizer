@@ -5,6 +5,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var window: NSWindow!
     let model = AppModel()
     let android = AndroidModel()
+    let monitor = MonitorModel()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 960, height: 660),
@@ -14,7 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.appearance = NSAppearance(named: .darkAqua)
-        window.contentView = NSHostingView(rootView: RootView(model: model, android: android))
+        window.contentView = NSHostingView(rootView: RootView(model: model, android: android, monitor: monitor))
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -41,7 +42,7 @@ func renderSnapshots(to folder: String) {
         let frame = NSRect(x: 0, y: 0, width: 960, height: 660)
         let window = NSWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: false)
         window.appearance = NSAppearance(named: .darkAqua)
-        let view = NSHostingView(rootView: RootView(model: model, android: AndroidModel(), page: page))
+        let view = NSHostingView(rootView: RootView(model: model, android: AndroidModel(), monitor: MonitorModel(), page: page))
         window.contentView = view
         window.orderFrontRegardless()
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 2.5))
