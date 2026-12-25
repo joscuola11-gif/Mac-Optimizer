@@ -31,6 +31,14 @@ jobs:
           name: schermate
           path: build/schermate
 
+  android:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./build.sh
+      - name: Installa e avvia Android 10
+        run: '"build/Mac Optimizer.app/Contents/MacOS/MacOptimizer" --android-test'
   release:
     needs: build
     runs-on: ubuntu-latest
@@ -45,6 +53,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release view v1.0 >/dev/null 2>&1 || gh release create v1.0 --target "$GITHUB_SHA" \
-            --title "Mac Optimizer 1.0" --notes "Per macOS 10.15 o successivo. La prima volta: tasto destro sull'app, Apri, Apri."
-          gh release upload v1.0 MacOptimizer.dmg --clobber
+          gh release view v1.1 >/dev/null 2>&1 || gh release create v1.1 --target "$GITHUB_SHA" \
+            --title "Mac Optimizer 1.1" --notes "Per macOS 10.15 o successivo. La prima volta: tasto destro sull'app, Apri, Apri."
+          gh release upload v1.1 MacOptimizer.dmg --clobber

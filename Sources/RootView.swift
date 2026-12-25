@@ -1,12 +1,13 @@
 import SwiftUI
 
 enum Page: Int, CaseIterable {
-    case dashboard, game, processes, tweaks, clean, startup, advanced
+    case dashboard, game, android, processes, tweaks, clean, startup, advanced
 
     var title: String {
         switch self {
         case .dashboard: return "Dashboard"
         case .game: return "Gioco e Roblox"
+        case .android: return "Android 10"
         case .processes: return "Processi"
         case .tweaks: return "Fluidità"
         case .clean: return "Pulizia"
@@ -18,6 +19,7 @@ enum Page: Int, CaseIterable {
 
 struct RootView: View {
     @ObservedObject var model: AppModel
+    @ObservedObject var android: AndroidModel
     @State var page: Page = .dashboard
 
     var body: some View {
@@ -70,6 +72,7 @@ struct RootView: View {
         VStack {
             if page == .dashboard { DashboardPage(model: model) }
             if page == .game { GamePage(model: model) }
+            if page == .android { AndroidPage(android: android) }
             if page == .processes { ProcessPage(model: model) }
             if page == .tweaks { TweaksPage(model: model) }
             if page == .clean { CleanPage(model: model) }

@@ -4,6 +4,7 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var window: NSWindow!
     let model = AppModel()
+    let android = AndroidModel()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 960, height: 660),
@@ -13,7 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.appearance = NSAppearance(named: .darkAqua)
-        window.contentView = NSHostingView(rootView: RootView(model: model))
+        window.contentView = NSHostingView(rootView: RootView(model: model, android: android))
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -40,7 +41,7 @@ func renderSnapshots(to folder: String) {
         let frame = NSRect(x: 0, y: 0, width: 960, height: 660)
         let window = NSWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: false)
         window.appearance = NSAppearance(named: .darkAqua)
-        let view = NSHostingView(rootView: RootView(model: model, page: page))
+        let view = NSHostingView(rootView: RootView(model: model, android: AndroidModel(), page: page))
         window.contentView = view
         window.orderFrontRegardless()
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 2.5))
@@ -59,6 +60,9 @@ if arguments.count > 2, arguments[1] == "--snapshot" {
     application.setActivationPolicy(.accessory)
     renderSnapshots(to: arguments[2])
     exit(0)
+}
+if arguments.count > 1, arguments[1] == "--android-test" {
+    exit(runAndroidTest())
 }
 let delegate = AppDelegate()
 application.delegate = delegate
